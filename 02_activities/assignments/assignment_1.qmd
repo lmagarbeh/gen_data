@@ -20,19 +20,28 @@ Before fitting any models, it is essential to understand the data. Use R or bash
 (i) Read the .fam file. How many samples does the dataset contain?
 
 ```         
-# Your answer here...
+fam <- read.table("/Users/leenmagarbeh/Desktop/gen_data/02_activities/data/gwa.qc.A1.fam")
+n_samples <- nrow(fam)
+n_samples
+#The number of samples in the datasets is 4000
 ```
 
 (ii) What is the 'variable type' of the response variable (i.e.Continuous or binary)?
 
 ```         
-# Your answer here...
+phenotype <- fam$V6
+table(phenotype)
+### the phenotype is continuous
+
 ```
 
 (iii) Read the .bim file. How many SNPs does the dataset contain?
 
 ```         
-# Your answer here...
+bim <- read.table("/Users/leenmagarbeh/Desktop/gen_data/02_activities/data/gwa.qc.A1.bim")
+n_snps <- nrow(bim)
+n_snps
+# The number of SNPs is 101,083
 ```
 
 #### Question 2: Allele Frequency Estimation
@@ -40,13 +49,40 @@ Before fitting any models, it is essential to understand the data. Use R or bash
 (i) Load the genotype matrix for SNPs rs1861, rs3813199, rs3128342, and rs11804831 using additive coding. What are the allele frequencies (AFs) for these four SNPs?
 
 ```         
-# Your code here...
+
+### loading only these genotypes using plink2
+system("plink2 --bfile /Users/leenmagarbeh/Desktop/gen_data/02_activities/data/gwa.qc.A1 --snps rs1861,rs3813199,rs3128342,rs11804831 --export A --out genotypes")
+
+#saving the genotypes of the snps in a separate variable. 
+geno <- read.table("genotypes.raw", header = TRUE)
+head(geno)
+
+
+snps <- c("rs1861_C", "rs3813199_G", "rs3128342_C", "rs11804831_T")
+
+geno[, snps] <- lapply(geno[, snps], function(x) as.numeric(as.character(x)))
+
+### calculating the allele frequencies
+af <- sapply(snps, function(snp) {
+  mean(geno[[snp]], na.rm = TRUE) / 2
+})
+
+af
+
+#The Allele Frequencies are: 
+ #. rs1861_C      rs3813199_G  rs3128342_C   rs11804831_T 
+  # 0.9460141    0.9430874    0.6948789    0.8456588 
 ```
 
 (ii) What are the minor allele frequencies (MAFs) for these four SNPs?
 
 ```         
-# Your code here...
+maf <- pmin(af, 1 - af)
+maf
+
+#The minor allele frequencies are: 
+  #  rs1861_C  rs3813199_G  rs3128342_C rs11804831_T 
+  # 0.05398587   0.05691262   0.30512109   0.15434124 
 ```
 
 #### Question 3: Hardy–Weinberg Equilibrium (HWE) Test
@@ -54,57 +90,107 @@ Before fitting any models, it is essential to understand the data. Use R or bash
 (i) Conduct the Hardy–Weinberg Equilibrium (HWE) test for all SNPs in the .bim file. Then, load the file containing the HWE p-value results and display the first few rows of the resulting data frame.
 
 ```         
-# Your code here...
+system("plink2 --bfile /Users/leenmagarbeh/Desktop/gen_data/02_activities/data/gwa.qc.A1 --hardy --out hwe_results")
+
+hwe <- read.table("hwe_results.hardy", header = TRUE, stringsAsFactors = FALSE)
+
+head(hwe)
 ```
 
 (ii) What are the HWE p-values for SNPs rs1861, rs3813199, rs3128342, and rs11804831?
 
 ```         
-# Your code here...
+snps <- c("rs1861", "rs3813199", "rs3128342", "rs11804831")
+
+## renaming columns to extract p-values. 
+colnames(hwe) <- c(
+  "CHR", "SNP", "A1", "A2",
+  "OBS_HOM1", "OBS_HET", "OBS_HOM2",
+  "FREQ_HOM1", "FREQ_HET", "HWE_P"
+)
+
+hwe_subset <- hwe[hwe$SNP %in% snps, c("SNP", "HWE_P")]
+hwe_subset
+###
+
+  #          SNP    HWE_P
+#2     rs3813199 1.000000
+#3    rs11804831 0.113354
+#5     rs3128342 0.330273
+#1485     rs1861 0.274719
+
 ```
 
 #### Question 4: Genetic Association Test
 
 (i) Conduct a linear regression to test the association between SNP rs1861 and the phenotype. What is the p-value?
 
-```         
-# Your code here...
+```   
+#using a generalized linear regression model
+model_add <- lm(PHENOTYPE ~ rs1861_C, data = geno)
+summary(model_add)
+
+# the p-value is <2e-16 ***
 ```
 
 (ii) How would you interpret the beta coefficient from this regression?
 
 ```         
-# Your answer here...
+# The beta coefficient represents:
+# The expected change in the phenotype for each additional copy of the coded allele (C),
+# assuming a linear additive genetic effect.
+#For each additional copy of the coded allele (C), the phenotype increases on average by ~0.97 units, assuming an additive genetic model.
 ```
 
 (iii) Plot the scatterplot of phenotype versus the genotype of SNP rs1861. Add the regression line to the plot.
 
 ```         
-# Your code here...
+# Scatterplot
+plot(geno$rs1861_C, geno$PHENOTYPE,
+     xlab = "Genotype (rs1861 additive coding)",
+     ylab = "Phenotype",
+     main = "Phenotype vs rs1861 (Additive Model)")
+
+# Add regression line
+abline(model_add, col = "blue", lwd = 2)
 ```
 
 (iv) Convert the genotype coding for rs1861 to recessive coding.
 
 ```         
-# Your code here...
+geno$rs1861_rec <- ifelse(geno$rs1861_C == 2, 1, 0)
 ```
 
 (v) Conduct a linear regression to test the association between the recessive-coded rs1861 and the phenotype. What is the p-value?
 
-```         
-# Your code here...
+```  
+model_add2 <- lm(PHENOTYPE ~ rs1861_rec, data = geno)
+summary(model_add2)
+#p-value=<2e-16 ***
 ```
 
 (vi) Plot the scatterplot of phenotype versus the recessive-coded genotype of rs1861. Add the regression line to the plot.
 
 ```         
-# Your code here...
+`         
+# Scatterplot
+plot(geno$rs1861_rec, geno$PHENOTYPE,
+     xlab = "Genotype (rs1861 recessive coding)",
+     ylab = "Phenotype",
+     main = "Phenotype vs rs1861 (Recessive Model)")
+
+# Add regression line
+abline(model_add, col = "blue", lwd = 2)
 ```
 
 (vii) Which model fits better? Justify your answer.
 
 ```         
-# Your answer here...
+# The additive model is slightly better, because:
+
+#It has a higher R² (0.08924 vs 0.08582)
+#It explains more variance in the phenotype
+#Both models are significant, but additive captures the effect more efficiently
 ```
 
 ### Criteria
